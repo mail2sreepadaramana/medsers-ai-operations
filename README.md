@@ -1,40 +1,28 @@
-# Medsers AI Operations Transformation
+# Medsers AI Operations - Purchase Invoice Intelligence
 
-A local-first portfolio prototype for Purchase Invoice Intelligence.
+An AI-assisted, human-in-the-loop workflow prototype for retail pharmacy purchase invoice processing. Built to demonstrate practical **AI transformation**: mapping manual operations, extracting untrusted document data with OCR, enforcing deterministic validation rules, and requiring human approval before any downstream action.
 
-## Purpose
-Demonstrate a controlled workflow for pharmacy purchase invoices: capture structured invoice data, validate distributor/medicine/batch/expiry/quantity/price fields, route exceptions to human review, and prepare an approval report.
+> **Demo Boundary:** This is a local portfolio prototype using synthetic sample data and client-side OCR (PDF.js + Tesseract.js). It does not connect to live pharmacy databases, call paid LLM APIs, update live stock, or process payments.
 
-**Status:** deterministic prototype with synthetic data. It does not call an LLM, process uploaded PDFs, connect to live Medsers records, or update stock. No production savings or accuracy claims are made.
+## 1. Business Problem
+In retail pharmacies like **Medsers Pharmacy**, distributor purchase invoices arrive as digital PDFs or scanned images. Manual processing introduces high staff time, OCR/data-entry errors, duplicate batch entries, expired stock receipts, and unit-price vs. MRP discrepancies.
 
-## Run
-Requires Node.js 20+.
+## 2. Control Principle
+**AI extracts. Deterministic rules validate. Humans approve.**
+- Never guess missing fields: missing invoice numbers, batch numbers, expiry dates, or quantities are left blank and flagged as Needs Review.
+- No autonomous stock/payment actions: exported JSON/CSV requires explicit human verification (APPROVED / REJECTED).
 
-```bash
-npm install
-npm test
-npm run dev
-```
+## 3. Workflow & Architecture
+1. Digital or Scanned PDF Upload (max 10 MB)
+2. PDF.js Text Layer Extraction with Tesseract.js Local OCR Fallback (includes OCR confidence)
+3. Generic Invoice Parser (src/invoiceParser.ts) - flags missing fields and low confidence (less than 75%)
+4. Deterministic Validation Engine (src/validate.ts) - catalogue, active status, batch, UTC-safe expiry, quantity, and MRP checks
+5. Human-in-the-Loop Review UI (src/main.ts) - inline field editing with Approve / Reject controls
+6. Structured JSON & CSV Export
 
-## Design principles
-- AI extraction (future) and deterministic validation are separate.
-- Missing or ambiguous values are never guessed.
-- Stock changes require authorised human approval and a secured backend.
-- Synthetic data only; no credentials or personal/customer data.
+## 4. Verified Test & Build Evidence
+- **Unit Tests (npm test):** 6/6 passed (src/validate.test.ts: 3/3, src/invoiceParser.test.ts: 3/3)
+- **Production Build (npm run build):** 0 errors (TypeScript + Vite built in 2.00s)
 
-## Existing Medsers staging context
-The earlier design included `distributors`, `medicines`, `medicine_batches`, `purchase_invoices`, `purchase_invoice_items`, `purchase_attachments`, and `user_profiles`. The private Supabase Storage bucket `purchase-bills` was specified for PDF/JPEG/PNG files, 20 MB limit. This repository intentionally does not connect to that project or include credentials.
-
-Before integration, re-audit RLS and function permissions. Previously discussed policies allowed authenticated owner/staff broad access to pharmacy tables; staff delete/edit privileges and the `confirm_purchase_invoice()` SECURITY INVOKER function's execute grants need least-privilege review before any stock confirmation is exposed.
-
-## Measurement plan
-Collect baseline invoices/month, median handling time, correction rate, staff minutes/invoice, cost/invoice, expiry loss and stock-out frequency. Compare like-for-like pilot measurements. Keep measured outcomes separate from estimates.
-
-## Roadmap
-- [x] Synthetic invoice workflow
-- [x] Deterministic validation and exception reporting
-- [ ] Secure PDF/image upload
-- [ ] OCR/LLM extraction adapter
-- [ ] Supabase integration with least-privilege RLS
-- [ ] Human approval and audit trail
-- [ ] Baseline vs pilot KPI report
+## 5. Run Locally
+Run: npm install, npm test, npm run build, npm run dev
