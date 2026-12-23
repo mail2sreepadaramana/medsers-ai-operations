@@ -54,3 +54,32 @@ td small { display: block; color: var(--muted); font-size: 12px; }
 #reviewArea label { font-size: 12px; font-weight: 600; color: var(--muted); display: block; }
 #reviewArea pre { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 12px; max-height: 260px; overflow: auto; color: #334155; }
 footer { text-align: center; font-size: 12px; color: var(--muted); padding-top: 20px; border-top: 1px solid var(--border); letter-spacing: 0.04em; }
+.nav-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill-link { text-decoration: none; font-size: 12px; font-weight: 600; color: var(--text); background: var(--bg); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; transition: background 0.15s; }
+.pill-link:hover { background: #e2e8f0; }
+.section-desc { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+.sub-block { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+.sub-block h3 { margin: 0 0 12px; font-size: 15px; }
+.roi-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 24px; align-items: start; }
+@media (max-width: 780px) { .roi-grid { grid-template-columns: 1fr; } }
+.roi-inputs { display: grid; gap: 12px; background: var(--bg); padding: 18px; border-radius: 8px; border: 1px solid var(--border); }
+.roi-inputs label { font-size: 12px; font-weight: 600; color: var(--text); display: grid; gap: 5px; }
+.roi-inputs input { width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 14px; background: #fff; }
+.roi-outputs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.roi-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.roi-card.highlight { background: #eff6ff; border-color: #93c5fd; }
+.roi-card small { font-size: 11px; font-weight: 700; color: var(--muted); display: block; margin-bottom: 4px; }
+.roi-card strong { font-size: 24px; display: block; margin-bottom: 4px; color: var(--text); }
+.roi-card.highlight strong { color: var(--brand); }
+.roi-card span { font-size: 12px; color: var(--muted); }
+.review-box { margin-top: 18px; text-align: left; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
+.review-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.review-header h4 { margin: 0; font-size: 15px; }
+.review-warnings { background: var(--warn-bg); color: var(--warn-tx); padding: 10px 12px; border-radius: 6px; font-size: 12px; margin-bottom: 14px; }
+.review-warnings p { margin: 3px 0; }
+.review-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.review-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.btn-approve { background: #065f46; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.btn-reject { background: #991b1b; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.btn-secondary { background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.raw-ocr { margin-top: 14px; font-size: 12px; color: var(--muted); cursor: pointer; }
