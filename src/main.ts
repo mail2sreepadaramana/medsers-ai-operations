@@ -1,33 +1,40 @@
 import './style.css';
-import { validateInvoice, type CatalogueItem, type InvoiceLine } from './validate';
+import { validateInvoice } from './validate';
 import { parseInvoiceText } from './invoiceParser';
+import type { CatalogueMedicine, Invoice } from './types';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import Tesseract from 'tesseract.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-const catalogue: CatalogueItem[] = [
-  { medicine_id: 'MED001', medicine_name: 'Demo Paracetamol 500mg', is_active: true },
-  { medicine_id: 'MED002', medicine_name: 'Demo Cetirizine 10mg', is_active: true },
-  { medicine_id: 'MED003', medicine_name: 'Demo ORS Sachet', is_active: true }
+const catalogue: CatalogueMedicine[] = [
+  { code: 'MED001', name: 'Demo Paracetamol 500mg', active: true },
+  { code: 'MED002', name: 'Demo Cetirizine 10mg', active: true },
+  { code: 'MED003', name: 'Demo ORS Sachet', active: true }
 ];
 
-const existingBatches = ['BATCH-OLD-9'];
+const knownBatches = new Set<string>(['MED001:BATCH-OLD-9']);
 
-const sampleLines: InvoiceLine[] = [
-  { medicine_id: 'MED001', batch_no: 'BATCH-A1', expiry_date: '2027-12-31', quantity: 10, unit_price: 12.0, mrp: 15.0 },
-  { medicine_id: 'MED002', batch_no: 'BATCH-C2', expiry_date: '2027-08-31', quantity: 5, unit_price: 8.5, mrp: 12.0 },
-  { medicine_id: 'MED003', batch_no: '', expiry_date: '2027-11-30', quantity: 20, unit_price: 6.0, mrp: 10.0 }
-];
+const sampleInvoice: Invoice = {
+  invoiceNumber: 'SYN-2026-001',
+  invoiceDate: '2026-12-23',
+  supplierName: 'Demo Pharma Distributors',
+  lines: [
+    { medicineCode: 'MED001', batchNumber: 'BATCH-A1', expiryDate: '2027-12-31', quantity: 10, freeQuantity: 0, unitPrice: 12.0, mrp: 15.0 },
+    { medicineCode: 'MED002', batchNumber: 'BATCH-C2', expiryDate: '2027-08-31', quantity: 5, freeQuantity: 0, unitPrice: 8.5, mrp: 12.0 },
+    { medicineCode: 'MED003', batchNumber: '', expiryDate: '2027-11-30', quantity: 20, freeQuantity: 0, unitPrice: 6.0, mrp: 10.0 }
+  ]
+};
 
-const result = validateInvoice(sampleLines, catalogue, existingBatches);
+const lineResults = validateInvoice(sampleInvoice, catalogue, knownBatches);
+const hasAnyError = lineResults.some((r) => r.status === 'exception');
 
-function nameFor(id: string): string {
-  return catalogue.find((item) => item.medicine_id === id)?.medicine_name ?? id;
+function nameFor(code: string): string {
+  return catalogue.find((item) => item.code === code)?.name ?? code;
 }
 
-const totalAmount = sampleLines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0);
+const totalAmount = sampleInvoice.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
 
 const app = document.querySelector<HTMLDivElement>('#app');
 
@@ -98,7 +105,7 @@ if (app) {
             <p class="eyebrow">01 · WORKING PROTOTYPE</p>
             <h2>Purchase Invoice Intelligence & Human Review</h2>
           </div>
-          <span class="status">${result.status === 'READY' ? 'READY FOR APPROVAL' : 'HUMAN REVIEW REQUIRED'}</span>
+          <span class="status">${hasAnyError ? 'HUMAN REVIEW REQUIRED' : 'READY FOR APPROVAL'}</span>
         </div>
 
         <div class="upload-area">
@@ -111,7 +118,7 @@ if (app) {
         </div>
 
         <div class="sub-block">
-          <h3>Baseline Validation Demo (Synthetic Invoice SYN-2026-001 · Total ₹${totalAmount.toFixed(2)})</h3>
+          <h3>Baseline Validation Demo (Synthetic Invoice ${sampleInvoice.invoiceNumber} · Total ₹${totalAmount.toFixed(2)})</h3>
           <div class="table-wrap">
             <table>
               <thead>
@@ -125,33 +132,32 @@ if (app) {
                 </tr>
               </thead>
               <tbody>
-                ${sampleLines
-                  .map((line, index) => {
-                    const hasError = (result.issues || []).some((i) => i.line_index === index && i.severity === 'ERROR');
-                    return `
-                      <tr>
-                        <td><strong>${nameFor(line.medicine_id)}</strong><small>${line.medicine_id}</small></td>
-                        <td>${line.batch_no || 'Missing'}</td>
-                        <td>${line.expiry_date}</td>
-                        <td>${line.quantity}</td>
-                        <td>₹${line.unit_price.toFixed(2)}</td>
-                        <td><span class="tag ${hasError ? 'bad' : 'good'}">${hasError ? 'EXCEPTION' : 'VALIDATED'}</span></td>
-                      </tr>
-                    `;
-                  })
+                ${lineResults
+                  .map((r) => `
+                    <tr>
+                      <td><strong>${nameFor(r.line.medicineCode)}</strong><small>${r.line.medicineCode}</small></td>
+                      <td>${r.line.batchNumber || 'Missing'}</td>
+                      <td>${r.line.expiryDate}</td>
+                      <td>${r.line.quantity}</td>
+                      <td>₹${r.line.unitPrice.toFixed(2)}</td>
+                      <td><span class="tag ${r.status === 'exception' ? 'bad' : 'good'}">${r.status === 'exception' ? 'EXCEPTION' : 'VALIDATED'}</span></td>
+                    </tr>
+                  `)
                   .join('')}
               </tbody>
             </table>
           </div>
           <div class="issues">
-            ${(result.issues || [])
-              .map(
-                (issue) => `
-                <p>
-                  <span class="tag ${issue.severity === 'ERROR' ? 'bad' : 'warn'}">${issue.severity}</span>
-                  Line ${issue.line_index + 1}: ${issue.message}
-                </p>
-              `
+            ${lineResults
+              .flatMap((r, index) =>
+                r.issues.map(
+                  (issue) => `
+                  <p>
+                    <span class="tag ${issue.severity === 'error' ? 'bad' : 'warn'}">${issue.severity.toUpperCase()}</span>
+                    Line ${index + 1}: ${issue.message}
+                  </p>
+                `
+                )
               )
               .join('')}
           </div>
@@ -361,17 +367,17 @@ if (app) {
             <h4>Human Verification Draft (${file.name})</h4>
             <span id="reviewStatusBadge" class="tag warn">PENDING APPROVAL</span>
           </div>
-          ${draft.warnings.length > 0 ? `<div class="review-warnings">${draft.warnings.map((w) => `<p>• ${w}</p>`).join('')}</div>` : ''}
+          ${(draft.warnings || []).length > 0 ? `<div class="review-warnings">${(draft.warnings || []).map((w) => `<p>• ${w}</p>`).join('')}</div>` : ''}
           <div class="review-fields">
-            <label>Invoice No <input id="revInvNo" value="${draft.invoice_no}" placeholder="Missing" /></label>
-            <label>Invoice Date <input id="revInvDate" value="${draft.invoice_date}" placeholder="YYYY-MM-DD" /></label>
-            <label>Supplier <input id="revSupplier" value="${draft.supplier_name}" placeholder="Missing" /></label>
-            <label>Medicine <input id="revMed" value="${draft.medicine_name}" placeholder="Missing" /></label>
-            <label>Batch No <input id="revBatch" value="${draft.batch_no}" placeholder="Missing" /></label>
-            <label>Expiry Date <input id="revExpiry" value="${draft.expiry_date}" placeholder="YYYY-MM-DD" /></label>
-            <label>Quantity <input id="revQty" type="number" value="${draft.quantity}" /></label>
-            <label>Unit Price <input id="revPrice" type="number" step="0.01" value="${draft.unit_price}" /></label>
-            <label>MRP <input id="revMrp" type="number" step="0.01" value="${draft.mrp}" /></label>
+            <label>Invoice No <input id="revInvNo" value="${draft.invoice_no || ''}" placeholder="Missing" /></label>
+            <label>Invoice Date <input id="revInvDate" value="${draft.invoice_date || ''}" placeholder="YYYY-MM-DD" /></label>
+            <label>Supplier <input id="revSupplier" value="${draft.supplier_name || ''}" placeholder="Missing" /></label>
+            <label>Medicine <input id="revMed" value="${draft.medicine_name || ''}" placeholder="Missing" /></label>
+            <label>Batch No <input id="revBatch" value="${draft.batch_no || ''}" placeholder="Missing" /></label>
+            <label>Expiry Date <input id="revExpiry" value="${draft.expiry_date || ''}" placeholder="YYYY-MM-DD" /></label>
+            <label>Quantity <input id="revQty" type="number" value="${draft.quantity || 0}" /></label>
+            <label>Unit Price <input id="revPrice" type="number" step="0.01" value="${draft.unit_price || 0}" /></label>
+            <label>MRP <input id="revMrp" type="number" step="0.01" value="${draft.mrp || 0}" /></label>
           </div>
           <div class="review-actions">
             <button type="button" id="approveBtn" class="btn-approve">Approve Record</button>
@@ -447,4 +453,3 @@ if (app) {
     });
   }
 }
-
