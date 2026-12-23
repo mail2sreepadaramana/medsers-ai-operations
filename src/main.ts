@@ -127,7 +127,7 @@ if (app) {
               <tbody>
                 ${sampleLines
                   .map((line, index) => {
-                    const hasError = result.issues.some((i) => i.line_index === index && i.severity === 'ERROR');
+                    const hasError = (result.issues || []).some((i) => i.line_index === index && i.severity === 'ERROR');
                     return `
                       <tr>
                         <td><strong>${nameFor(line.medicine_id)}</strong><small>${line.medicine_id}</small></td>
@@ -144,7 +144,7 @@ if (app) {
             </table>
           </div>
           <div class="issues">
-            ${result.issues
+            ${(result.issues || [])
               .map(
                 (issue) => `
                 <p>
@@ -447,3 +447,4 @@ if (app) {
     });
   }
 }
+
