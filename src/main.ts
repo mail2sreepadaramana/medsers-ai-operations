@@ -27,9 +27,6 @@ const sampleInvoice: Invoice = {
   ]
 };
 
-const lineResults = validateInvoice(sampleInvoice, catalogue, knownBatches);
-const hasAnyError = lineResults.some((r) => r.status === 'exception');
-
 function nameFor(code: string): string {
   return catalogue.find((item) => item.code === code)?.name ?? code;
 }
@@ -105,7 +102,7 @@ if (app) {
             <p class="eyebrow">01 · WORKING PROTOTYPE</p>
             <h2>Purchase Invoice Intelligence & Human Review</h2>
           </div>
-          <span class="status">${hasAnyError ? 'HUMAN REVIEW REQUIRED' : 'READY FOR APPROVAL'}</span>
+          <span id="overallStatusBadge" class="status">HUMAN REVIEW REQUIRED</span>
         </div>
 
         <div class="upload-area">
@@ -113,54 +110,34 @@ if (app) {
           <p>Supports digital text PDFs and scanned bills up to 10 MB. Missing fields are flagged rather than guessed.</p>
           <input type="file" id="invoiceFile" accept=".pdf,application/pdf" />
           <button type="button" id="uploadButton" class="upload-button">Extract & Validate Invoice</button>
-          <p id="uploadResult" class="upload-result">No file selected yet. Try uploading any sample PDF invoice.</p>
+          <p id="uploadResult" class="upload-result">No file selected yet. Try uploading any sample PDF invoice or test the interactive table below.</p>
           <div id="reviewArea" class="review-box" style="display:none;"></div>
         </div>
 
         <div class="sub-block">
-          <h3>Baseline Validation Demo (Synthetic Invoice ${sampleInvoice.invoiceNumber} · Total ₹${totalAmount.toFixed(2)})</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h3 style="margin:0;">Interactive Validation Demo (Synthetic Invoice ${sampleInvoice.invoiceNumber} · Total ₹${totalAmount.toFixed(2)})</h3>
+            <button type="button" id="resetDemoBtn" class="btn-secondary" style="font-size:12px; padding:6px 12px;">Reset Demo Exception</button>
+          </div>
+          <p style="font-size:13px; color:#556070; margin-top:0; margin-bottom:12px;">
+            Edit any missing batch number directly in the table and click <b>Re-validate</b> to see deterministic rules run live.
+          </p>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Medicine</th>
-                  <th>Batch</th>
+                  <th>Batch (Editable)</th>
                   <th>Expiry</th>
                   <th>Qty</th>
                   <th>Unit price</th>
                   <th>Status</th>
                 </tr>
               </thead>
-              <tbody>
-                ${lineResults
-                  .map((r) => `
-                    <tr>
-                      <td><strong>${nameFor(r.line.medicineCode)}</strong><small>${r.line.medicineCode}</small></td>
-                      <td>${r.line.batchNumber || 'Missing'}</td>
-                      <td>${r.line.expiryDate}</td>
-                      <td>${r.line.quantity}</td>
-                      <td>₹${r.line.unitPrice.toFixed(2)}</td>
-                      <td><span class="tag ${r.status === 'exception' ? 'bad' : 'good'}">${r.status === 'exception' ? 'EXCEPTION' : 'VALIDATED'}</span></td>
-                    </tr>
-                  `)
-                  .join('')}
-              </tbody>
+              <tbody id="baselineTableBody"></tbody>
             </table>
           </div>
-          <div class="issues">
-            ${lineResults
-              .flatMap((r, index) =>
-                r.issues.map(
-                  (issue) => `
-                  <p>
-                    <span class="tag ${issue.severity === 'error' ? 'bad' : 'warn'}">${issue.severity.toUpperCase()}</span>
-                    Line ${index + 1}: ${issue.message}
-                  </p>
-                `
-                )
-              )
-              .join('')}
-          </div>
+          <div id="baselineIssues" class="issues"></div>
         </div>
       </section>
 
@@ -256,6 +233,92 @@ if (app) {
 
     <footer>MEDSERS AI OPERATIONS · APPLIED AI TRANSFORMATION PORTFOLIO · BUILT FOR HUMAN-CONTROLLED AUTOMATION</footer>
   `;
+
+  // Interactive Baseline Validation Demo logic
+  const renderBaseline = () => {
+    const lineResults = validateInvoice(sampleInvoice, catalogue, knownBatches);
+    const hasAnyError = lineResults.some((r) => r.status === 'exception');
+
+    const statusBadge = document.getElementById('overallStatusBadge');
+    if (statusBadge) {
+      statusBadge.textContent = hasAnyError ? 'HUMAN REVIEW REQUIRED' : 'READY FOR APPROVAL';
+      statusBadge.style.background = hasAnyError ? '' : '#dcfce7';
+      statusBadge.style.color = hasAnyError ? '' : '#166534';
+    }
+
+    const tbody = document.getElementById('baselineTableBody');
+    if (tbody) {
+      tbody.innerHTML = lineResults
+        .map(
+          (r, idx) => `
+          <tr>
+            <td><strong>${nameFor(r.line.medicineCode)}</strong><small>${r.line.medicineCode}</small></td>
+            <td>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input
+                  type="text"
+                  data-line-idx="${idx}"
+                  class="inline-batch-input"
+                  value="${r.line.batchNumber}"
+                  placeholder="Enter batch..."
+                  style="width:120px; padding:4px 8px; border:1px solid ${r.line.batchNumber.trim() ? '#cbd5e1' : '#ef4444'}; border-radius:4px; font-size:13px;"
+                />
+                <button
+                  type="button"
+                  data-revalidate-idx="${idx}"
+                  class="btn-secondary"
+                  style="padding:4px 8px; font-size:12px; cursor:pointer;"
+                >Re-validate</button>
+              </div>
+            </td>
+            <td>${r.line.expiryDate}</td>
+            <td>${r.line.quantity}</td>
+            <td>₹${r.line.unitPrice.toFixed(2)}</td>
+            <td><span class="tag ${r.status === 'exception' ? 'bad' : 'good'}">${r.status === 'exception' ? 'EXCEPTION' : 'VALIDATED'}</span></td>
+          </tr>
+        `
+        )
+        .join('');
+
+      tbody.querySelectorAll<HTMLButtonElement>('[data-revalidate-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-revalidate-idx'));
+          const input = tbody.querySelector<HTMLInputElement>(`[data-line-idx="${idx}"]`);
+          if (input) {
+            sampleInvoice.lines[idx].batchNumber = input.value.trim();
+            renderBaseline();
+          }
+        });
+      });
+    }
+
+    const issuesDiv = document.getElementById('baselineIssues');
+    if (issuesDiv) {
+      const allIssues = lineResults.flatMap((r, index) =>
+        r.issues.map(
+          (issue) => `
+          <p>
+            <span class="tag ${issue.severity === 'error' ? 'bad' : 'warn'}">${issue.severity.toUpperCase()}</span>
+            Line ${index + 1}: ${issue.message}
+          </p>
+        `
+        )
+      );
+      issuesDiv.innerHTML =
+        allIssues.length > 0
+          ? allIssues.join('')
+          : `<p><span class="tag good">ALL CLEAR</span> Every line passed deterministic compliance validation. Ready for human sign-off.</p>`;
+    }
+  };
+
+  renderBaseline();
+
+  document.getElementById('resetDemoBtn')?.addEventListener('click', () => {
+    sampleInvoice.lines[0].batchNumber = 'BATCH-A1';
+    sampleInvoice.lines[1].batchNumber = 'BATCH-C2';
+    sampleInvoice.lines[2].batchNumber = '';
+    renderBaseline();
+  });
 
   // ROI Calculator logic
   const updateRoi = () => {
