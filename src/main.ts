@@ -1,3 +1,20 @@
+import './style.css';
+import { validateInvoice, type CatalogueItem, type InvoiceLine } from './validate';
+import { parseInvoiceText } from './invoiceParser';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import Tesseract from 'tesseract.js';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
+
+const catalogue: CatalogueItem[] = [
+  { medicine_id: 'MED001', medicine_name: 'Demo Paracetamol 500mg', is_active: true },
+  { medicine_id: 'MED002', medicine_name: 'Demo Cetirizine 10mg', is_active: true },
+  { medicine_id: 'MED003', medicine_name: 'Demo ORS Sachet', is_active: true }
+];
+
+const existingBatches = ['BATCH-OLD-9'];
+
 const sampleLines: InvoiceLine[] = [
   { medicine_id: 'MED001', batch_no: 'BATCH-A1', expiry_date: '2027-12-31', quantity: 10, unit_price: 12.0, mrp: 15.0 },
   { medicine_id: 'MED002', batch_no: 'BATCH-C2', expiry_date: '2027-08-31', quantity: 5, unit_price: 8.5, mrp: 12.0 },
@@ -430,4 +447,3 @@ if (app) {
     });
   }
 }
-
